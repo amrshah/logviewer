@@ -60,42 +60,53 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
         if (!isExpanded) return null;
 
         if (typeof data !== 'object' || data === null) {
+            // This case handles rawContent for non-JSON expandable logs (like stack traces)
             return (
-                <pre className="font-code text-sm whitespace-pre-wrap mt-2 p-4 bg-muted/30 rounded-lg">{getHighlightedText(String(data), searchTerm)}</pre>
+                <div className="px-4 pb-4">
+                    <pre className="font-code text-sm whitespace-pre-wrap p-4 bg-muted/30 rounded-lg">
+                        {getHighlightedText(log.rawContent, searchTerm)}
+                    </pre>
+                </div>
             );
         }
 
         if (data.contents && Array.isArray(data.contents)) {
             // Special rendering for conversation payloads
             return (
-                <div className="space-y-3 mt-2 border-t border-border/50 pt-4">
-                    {data.contents.map((turn: any, index: number) => (
-                        <div key={index} className={cn("p-3 rounded-lg border", turn.role === 'user' ? 'bg-secondary/30' : 'bg-muted/30')}>
-                            <div className="font-bold text-xs uppercase tracking-wider text-muted-foreground mb-1">{turn.role}</div>
-                            <pre className="font-code text-sm whitespace-pre-wrap">
-                                {turn.parts[0].text ? getHighlightedText(turn.parts[0].text, searchTerm) : ''}
-                            </pre>
-                        </div>
-                    ))}
-                    {data.generationConfig && (
-                         <details className="mt-4">
-                            <summary className="cursor-pointer text-sm text-muted-foreground">Generation Config</summary>
-                            <pre className="font-code text-xs whitespace-pre-wrap p-3 bg-muted/30 rounded-lg mt-2">
-                                {getHighlightedText(JSON.stringify(data.generationConfig, null, 2), searchTerm)}
-                            </pre>
-                        </details>
-                    )}
+                 <div className="px-4 pb-4">
+                    <div className="space-y-3 mt-2 border-t border-border/50 pt-4">
+                        {data.contents.map((turn: any, index: number) => (
+                            <div key={index} className={cn("p-3 rounded-lg border", turn.role === 'user' ? 'bg-secondary/30' : 'bg-muted/30')}>
+                                <div className="font-bold text-xs uppercase tracking-wider text-muted-foreground mb-1">{turn.role}</div>
+                                <pre className="font-code text-sm whitespace-pre-wrap">
+                                    {turn.parts[0].text ? getHighlightedText(turn.parts[0].text, searchTerm) : ''}
+                                </pre>
+                            </div>
+                        ))}
+                        {data.generationConfig && (
+                             <details className="mt-4">
+                                <summary className="cursor-pointer text-sm text-muted-foreground">Generation Config</summary>
+                                <pre className="font-code text-xs whitespace-pre-wrap p-3 bg-muted/30 rounded-lg mt-2">
+                                    {getHighlightedText(JSON.stringify(data.generationConfig, null, 2), searchTerm)}
+                                </pre>
+                            </details>
+                        )}
+                    </div>
                 </div>
             )
         }
         
-        // Generic JSON rendering
+        // Generic JSON rendering for Payloads and Errors with JSON
         return (
-             <pre className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2 border-t border-border/50 pt-4">
-                 {getHighlightedText(JSON.stringify(data, null, 2), searchTerm)}
-             </pre>
+             <div className="px-4 pb-4">
+                 <pre className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2 border-t border-border/50 pt-4">
+                     {getHighlightedText(JSON.stringify(data, null, 2), searchTerm)}
+                 </pre>
+            </div>
         )
     };
+    
+    const hasExpandableContent = log.level === 'ERROR' || log.level === 'CONVERSATION' || log.level === 'PAYLOAD';
 
     return (
         <div className="w-full bg-card border rounded-lg shadow-sm overflow-hidden transition-all duration-200 hover:border-accent">
@@ -110,7 +121,7 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
                         {getHighlightedText(log.message, searchTerm)}
                     </p>
                  </div>
-                 {log.data && (
+                 {hasExpandableContent && (
                     <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
                         {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                         <span className="sr-only">{isExpanded ? 'Collapse' : 'Expand'}</span>
@@ -118,13 +129,6 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
                  )}
             </div>
             {renderPayload(log.data)}
-            {!isExpanded && log.data === null && (
-                 <div className="px-4 pb-4">
-                    <pre className="font-code text-sm whitespace-pre-wrap p-4 bg-muted/30 rounded-lg">
-                        {getHighlightedText(log.rawContent, searchTerm)}
-                    </pre>
-                 </div>
-            )}
         </div>
     );
 }

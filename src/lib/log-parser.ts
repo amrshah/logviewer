@@ -9,17 +9,17 @@ export interface ParsedLog {
 
 const extractJson = (str: string): object | null => {
     try {
+        // Look for the first curly brace and the last one to get the JSON object
         const jsonStringMatch = str.match(/{[\s\S]*}/);
         if (!jsonStringMatch) return null;
         
         let jsonString = jsonStringMatch[0];
         
-        // This is a simplified cleanup. For production, a more robust stripper for non-JSON content might be needed.
+        // Basic cleanup for escaped characters.
         jsonString = jsonString.replace(/\\r\\n/g, '\\n').replace(/\\"/g, '"');
         
         return JSON.parse(jsonString);
     } catch (e) {
-        // It's common for parts of logs not to be perfect JSON, so we just warn.
         console.warn("Could not parse JSON from string segment:", e);
         return null;
     }
@@ -28,22 +28,31 @@ const extractJson = (str: string): object | null => {
 export const parseLog = (rawLog: string): ParsedLog[] => {
   if (!rawLog || !rawLog.trim()) return [];
 
-  // Split by the timestamp pattern using a positive lookahead to keep the delimiter
-  const logs = rawLog.split(/(?=\[\d{2}-\w{3}-\d{4} \d{2}:\d{2}:\d{2} UTC\])/g);
+  // Regex to split by timestamp, handles different timestamp formats like `[... UTC]` or `[...]`
+  const logSplitRegex = /(?=\[\d{2,4}-\w{2,3}-\d{4} \d{2}:\d{2}:\d{2} UTC\]|\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\])/g;
+  const logs = rawLog.split(logSplitRegex);
 
   const parsedLogs: ParsedLog[] = logs.map((log, index) => {
-    const timestampMatch = log.match(/\[(\d{2}-\w{3}-\d{4} \d{2}:\d{2}:\d{2} UTC)\]/);
-    const timestamp = timestampMatch ? timestampMatch[1] : `Entry ${index + 1}`;
+    // Regex for different timestamp formats
+    const timestampMatch = log.match(/\[(\d{2}-\w{3}-\d{4} \d{2}:\d{2}:\d{2} UTC)\]|\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})\]/);
+    const timestamp = timestampMatch ? (timestampMatch[1] || timestampMatch[2]) : `Entry ${index + 1}`;
+    
+    // Get content after the timestamp, and trim it
     const rawContent = timestampMatch ? log.substring(timestampMatch[0].length).trim() : log.trim();
+    const firstLine = rawContent.split('\n')[0] || "Log Entry";
 
     let level: ParsedLog['level'] = 'INFO';
-    let message = rawContent.split('\n')[0] || "Log Entry";
+    let message = firstLine;
     let data: any = null;
 
-    if (rawContent.includes('HTTP Code') || rawContent.includes('GEMINI_SERVER_ERROR') || rawContent.includes('"error":')) {
+    if (rawContent.includes('HTTP Code') || rawContent.includes('GEMINI_SERVER_ERROR') || rawContent.includes('"error":') || rawContent.toLowerCase().includes('exception:')) {
       level = 'ERROR';
-      data = extractJson(rawContent);
-      message = data?.error?.message || rawContent.split('\n')[0] || "Error";
+      data = extractJson(rawContent) || rawContent; // Fallback to raw content if JSON parsing fails
+      if(typeof data === 'object' && data?.error?.message) {
+          message = data.error.message;
+      } else {
+          message = firstLine;
+      }
     } else if (rawContent.includes('Calling Gemini API with this payload:')) {
       data = extractJson(rawContent);
       if (data && data.contents) {
@@ -58,7 +67,7 @@ export const parseLog = (rawLog: string): ParsedLog[] => {
       }
     }
 
-    if (message.length > 120) {
+    if (message.length > 120 && !message.includes('\n')) {
         message = message.substring(0, 120) + '...';
     }
 
@@ -70,7 +79,7 @@ export const parseLog = (rawLog: string): ParsedLog[] => {
       message,
       data,
     };
-  }).filter(log => log.rawContent); // Filter out any empty entries from splitting
+  }).filter(log => log.rawContent); // Filter out any empty entries
   
-  return parsedLogs.reverse(); // Show newest logs first for better user experience
+  return parsedLogs.reverse(); // Show newest logs first
 };

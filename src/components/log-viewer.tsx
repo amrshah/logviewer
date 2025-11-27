@@ -8,7 +8,7 @@ import { LogToolbar } from '@/components/log-toolbar';
 import { LogEntry } from '@/components/log-entry';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { sampleLog } from '@/lib/sample-log';
-import { FileWarning, Loader2 } from 'lucide-react';
+import { FileWarning } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
 
