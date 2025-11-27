@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { MessageSquare, AlertCircle, Info, FileJson, ChevronDown, ChevronRight } from "lucide-react";
 import React from "react";
 import { Button } from "./ui/button";
+import { JsonViewer } from "./json-viewer";
 
 const levelConfig = {
     ERROR: {
@@ -64,7 +65,7 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
             return (
                 <div className="px-4 pb-4">
                     <pre className="font-code text-sm whitespace-pre-wrap p-4 bg-muted/30 rounded-lg">
-                        {getHighlightedText(log.rawContent, searchTerm)}
+                        {getHighlightedText(String(data), searchTerm)}
                     </pre>
                 </div>
             );
@@ -99,9 +100,9 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
         // Generic JSON rendering for Payloads and Errors with JSON
         return (
              <div className="px-4 pb-4">
-                 <pre className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2 border-t border-border/50 pt-4">
-                     {getHighlightedText(JSON.stringify(data, null, 2), searchTerm)}
-                 </pre>
+                 <div className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2 border-t border-border/50 pt-4">
+                     <JsonViewer data={data} searchTerm={searchTerm} />
+                 </div>
             </div>
         )
     };
