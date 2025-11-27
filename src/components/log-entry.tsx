@@ -1,11 +1,12 @@
 "use client";
 
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { ParsedLog } from "@/lib/log-parser";
 import { cn } from "@/lib/utils";
-import { MessageSquare, AlertCircle, Info, FileJson } from "lucide-react";
+import { MessageSquare, AlertCircle, Info, FileJson, ChevronDown, ChevronRight } from "lucide-react";
 import React from "react";
+import { Button } from "./ui/button";
 
 const levelConfig = {
     ERROR: {
@@ -31,7 +32,7 @@ const levelConfig = {
 };
 
 const getHighlightedText = (text: string, highlight: string): React.ReactNode => {
-    if (!highlight.trim()) {
+    if (!highlight.trim() || !text) {
         return text;
     }
     const regex = new RegExp(`(${highlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
@@ -51,25 +52,28 @@ const getHighlightedText = (text: string, highlight: string): React.ReactNode =>
 };
 
 export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: string }) {
+    const [isExpanded, setIsExpanded] = useState(log.level === 'ERROR'); // Auto-expand errors
     const config = levelConfig[log.level] || levelConfig.INFO;
     const Icon = config.icon;
 
     const renderPayload = (data: any) => {
+        if (!isExpanded) return null;
+
         if (typeof data !== 'object' || data === null) {
             return (
-                <pre className="font-code text-sm whitespace-pre-wrap mt-2">{getHighlightedText(String(data), searchTerm)}</pre>
+                <pre className="font-code text-sm whitespace-pre-wrap mt-2 p-4 bg-muted/30 rounded-lg">{getHighlightedText(String(data), searchTerm)}</pre>
             );
         }
 
         if (data.contents && Array.isArray(data.contents)) {
             // Special rendering for conversation payloads
             return (
-                <div className="space-y-3 mt-2">
+                <div className="space-y-3 mt-2 border-t border-border/50 pt-4">
                     {data.contents.map((turn: any, index: number) => (
                         <div key={index} className={cn("p-3 rounded-lg border", turn.role === 'user' ? 'bg-secondary/30' : 'bg-muted/30')}>
                             <div className="font-bold text-xs uppercase tracking-wider text-muted-foreground mb-1">{turn.role}</div>
                             <pre className="font-code text-sm whitespace-pre-wrap">
-                                {getHighlightedText(turn.parts[0].text, searchTerm)}
+                                {turn.parts[0].text ? getHighlightedText(turn.parts[0].text, searchTerm) : ''}
                             </pre>
                         </div>
                     ))}
@@ -87,35 +91,40 @@ export function LogEntry({ log, searchTerm }: { log: ParsedLog, searchTerm: stri
         
         // Generic JSON rendering
         return (
-             <pre className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2">
+             <pre className="font-code text-xs whitespace-pre-wrap p-4 bg-muted/30 rounded-lg mt-2 border-t border-border/50 pt-4">
                  {getHighlightedText(JSON.stringify(data, null, 2), searchTerm)}
              </pre>
         )
     };
 
     return (
-        <Accordion type="single" collapsible className="w-full bg-card border rounded-lg shadow-sm overflow-hidden transition-all duration-200 hover:border-accent">
-            <AccordionItem value={`item-${log.id}`} className="border-b-0">
-                <AccordionTrigger className="p-4 hover:no-underline hover:bg-accent/30 [&[data-state=open]]:bg-accent/50">
-                    <div className="flex items-center gap-4 w-full">
-                        <Icon className={cn("h-5 w-5 flex-shrink-0", config.iconClass)} aria-hidden="true" />
-                        <div className="flex-grow text-left overflow-hidden">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="outline" className={cn("font-mono text-xs", config.badgeClass)}>{log.level}</Badge>
-                                <span className="font-mono text-xs text-muted-foreground flex-shrink-0">{log.timestamp}</span>
-                            </div>
-                            <p className="font-sans text-sm mt-1 truncate" title={log.message}>
-                                {getHighlightedText(log.message, searchTerm)}
-                            </p>
-                        </div>
+        <div className="w-full bg-card border rounded-lg shadow-sm overflow-hidden transition-all duration-200 hover:border-accent">
+            <div className="p-4 flex items-start gap-4">
+                 <Icon className={cn("h-5 w-5 flex-shrink-0 mt-0.5", config.iconClass)} aria-hidden="true" />
+                 <div className="flex-grow overflow-hidden">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className={cn("font-mono text-xs", config.badgeClass)}>{log.level}</Badge>
+                        <span className="font-mono text-xs text-muted-foreground flex-shrink-0">{log.timestamp}</span>
                     </div>
-                </AccordionTrigger>
-                <AccordionContent className="p-4 pt-0 border-t border-border/50">
-                    {log.data ? renderPayload(log.data) : (
-                        <pre className="font-code text-sm whitespace-pre-wrap">{getHighlightedText(log.rawContent, searchTerm)}</pre>
-                    )}
-                </AccordionContent>
-            </AccordionItem>
-        </Accordion>
+                    <p className="font-sans text-sm mt-1" title={log.message}>
+                        {getHighlightedText(log.message, searchTerm)}
+                    </p>
+                 </div>
+                 {log.data && (
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
+                        {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        <span className="sr-only">{isExpanded ? 'Collapse' : 'Expand'}</span>
+                    </Button>
+                 )}
+            </div>
+            {renderPayload(log.data)}
+            {!isExpanded && log.data === null && (
+                 <div className="px-4 pb-4">
+                    <pre className="font-code text-sm whitespace-pre-wrap p-4 bg-muted/30 rounded-lg">
+                        {getHighlightedText(log.rawContent, searchTerm)}
+                    </pre>
+                 </div>
+            )}
+        </div>
     );
 }
